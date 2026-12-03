@@ -83,6 +83,8 @@
         cursor: pointer;
       }
 
+      .studio-tab:hover { color: var(--ink); }
+
       .studio-tab[aria-selected="true"] {
         border-bottom-color: var(--coral);
         color: var(--ink);
@@ -245,6 +247,25 @@
       }
 
       .legend-swatch { width: 9px; height: 9px; border-radius: 50%; }
+      .legend-stack {
+        position: relative;
+        width: 24px;
+        height: 12px;
+        flex: 0 0 24px;
+      }
+
+      .legend-stack span {
+        position: absolute;
+        top: 1px;
+        width: 10px;
+        height: 10px;
+        border: 1px solid var(--white);
+        border-radius: 50%;
+      }
+
+      .legend-stack span:nth-child(1) { left: 0; background: var(--yellow); }
+      .legend-stack span:nth-child(2) { left: 7px; background: var(--coral); }
+      .legend-stack span:nth-child(3) { left: 14px; background: var(--teal); }
       .legend-line { width: 17px; border-top: 1px dashed #778581; }
 
       .sidebar-foot {
@@ -378,7 +399,9 @@
     <header class="topbar">
       <nav class="studio-tabs" role="tablist" aria-label="Bezier Studio sections">
         <button id="basic-curves-tab" class="studio-tab" type="button" role="tab"
-          aria-selected="true" aria-controls="basic-curves-panel">Basic Curves</button>
+          aria-selected="true" aria-controls="basic-curves-panel" data-mode="basic">Basic Curves</button>
+        <button id="target-challenge-tab" class="studio-tab" type="button" role="tab"
+          aria-selected="false" aria-controls="basic-curves-panel" data-mode="targets" tabindex="-1">Targets (Static)</button>
       </nav>
     </header>
 
@@ -392,7 +415,7 @@
         <section class="legend" aria-label="Diagram legend">
           <div class="legend-row"><span class="legend-swatch" style="background:var(--coral)"></span><span>Bezier curve</span></div>
           <div class="legend-row"><span class="legend-swatch" style="background:var(--teal)"></span><span>Control points</span></div>
-          <div class="legend-row"><span class="legend-swatch" style="background:var(--yellow)"></span><span>Interpolation levels</span></div>
+          <div class="legend-row"><span class="legend-stack" aria-hidden="true"><span></span><span></span><span></span></span><span>Interpolation levels</span></div>
         </section>
       </aside>
 
@@ -429,7 +452,11 @@
       const playButton = document.querySelector("#play");
       const playGlyph = playButton.querySelector(".play-glyph");
       const playText = playButton.querySelector("span:last-child");
+      const resetButton = document.querySelector("#reset");
       const paletteSelect = document.querySelector("#palette-select");
+      const tabs = [...document.querySelectorAll(".studio-tab")];
+      const targetLabels = ["A", "B", "C"];
+      const workspace = document.querySelector("#basic-curves-panel");
       const palettes = {
         parchment: {
           paper: "#f5e9dc", white: "#fffaf3", ink: "#342820", muted: "#827267",
@@ -540,6 +567,42 @@
       let isPlaying = false;
       let lastFrame = 0;
       let animationId = 0;
+      let activeMode = "basic";
+      let targets = [];
+
+      function createTargets() {
+        const generated = [];
+        for (let attempt = 0; generated.length < 3 && attempt < 100; attempt += 1) {
+          const candidate = [0.25 + Math.random() * 0.5, 0.25 + Math.random() * 0.5];
+          const spacedOut = generated.every(([x, y]) =>
+            Math.hypot(candidate[0] - x, candidate[1] - y) >= 0.2
+          );
+          if (spacedOut) generated.push(candidate);
+        }
+        while (generated.length < 3) {
+          const index = generated.length;
+          generated.push([0.3 + index * 0.2, 0.35 + (index % 2) * 0.3]);
+        }
+        return generated;
+      }
+
+      function setMode(mode) {
+        stopAnimation();
+        activeMode = mode;
+        tabs.forEach((tab) => {
+          const selected = tab.dataset.mode === mode;
+          tab.setAttribute("aria-selected", String(selected));
+          tab.tabIndex = selected ? 0 : -1;
+          if (selected) workspace.setAttribute("aria-labelledby", tab.id);
+        });
+        if (mode === "targets" && targets.length === 0) targets = createTargets();
+        resetButton.textContent = mode === "targets" ? "NEW TARGETS" : "RESET CURVE";
+        canvas.setAttribute(
+          "aria-label",
+          mode === "targets" ? "Interactive target challenge canvas" : "Interactive curve canvas",
+        );
+        draw();
+      }
 
       function bezierLevels(controlPoints, t) {
         const levels = [controlPoints.map((point) => [...point])];
@@ -589,6 +652,43 @@
         }
       }
 
+      function getTargetHits() {
+        if (points.length < 2 || targets.length === 0) return targets.map(() => false);
+        const targetPixels = targets.map(canvasPoint);
+        const hits = targets.map(() => false);
+        const hitDistanceSquared = 14 ** 2;
+        for (let step = 0; step <= 240; step += 1) {
+          const curvePixel = canvasPoint(bezierLevels(points, step / 240).at(-1)[0]);
+          targetPixels.forEach(([targetX, targetY], index) => {
+            if ((curvePixel[0] - targetX) ** 2 + (curvePixel[1] - targetY) ** 2 <= hitDistanceSquared) {
+              hits[index] = true;
+            }
+          });
+        }
+        return hits;
+      }
+
+      function drawTargets(hits) {
+        targets.forEach((target, index) => {
+          const [x, y] = canvasPoint(target);
+          context.beginPath();
+          context.arc(x, y, 13, 0, Math.PI * 2);
+          context.fillStyle = hits[index] ? palette.teal : palette.white;
+          context.fill();
+          context.strokeStyle = hits[index] ? palette.teal : palette.curveColor;
+          context.lineWidth = 2;
+          context.stroke();
+          context.beginPath();
+          context.arc(x, y, 4, 0, Math.PI * 2);
+          context.fillStyle = hits[index] ? palette.white : palette.curveColor;
+          context.fill();
+          context.fillStyle = hits[index] ? palette.teal : palette.ink;
+          context.textAlign = "center";
+          context.font = '700 10px "Avenir Next", Avenir, sans-serif';
+          context.fillText(targetLabels[index], x, y - 18);
+        });
+      }
+
       function draw() {
         const bounds = canvas.getBoundingClientRect();
         const width = bounds.width;
@@ -596,16 +696,27 @@
         if (!width || !height) return;
         drawGrid(width, height);
 
-        statusLabel.textContent = points.length < 2
-          ? `${points.length} POINT${points.length === 1 ? "" : "S"} · ADD ${2 - points.length} MORE`
-          : `${points.length} POINTS · READY`;
+        const targetHits = activeMode === "targets" ? getTargetHits() : [];
+        const hitCount = targetHits.filter(Boolean).length;
+        statusLabel.textContent = activeMode === "targets"
+          ? hitCount === 3
+            ? "ALL 3 TARGETS HIT!"
+            : `${hitCount}/3 TARGETS HIT · ${points.length} POINT${points.length === 1 ? "" : "S"}`
+          : points.length < 2
+            ? `${points.length} POINT${points.length === 1 ? "" : "S"} · ADD ${2 - points.length} MORE`
+            : `${points.length} POINTS · READY`;
         playButton.disabled = points.length < 2;
 
         if (!points.length) {
+          if (activeMode === "targets") drawTargets(targetHits);
           context.fillStyle = palette.canvasMuted;
           context.textAlign = "center";
           context.font = '600 12px "Avenir Next", Avenir, sans-serif';
-          context.fillText("CLICK TO ADD CONTROL POINTS", width / 2, height / 2);
+          context.fillText(
+            activeMode === "targets" ? "PLACE POINTS TO HIT ALL 3 TARGETS" : "CLICK TO ADD CONTROL POINTS",
+            width / 2,
+            height / 2,
+          );
           return;
         }
 
@@ -623,7 +734,7 @@
 
         if (points.length >= 2) {
           const progress = Number(parameterInput.value);
-          const sampleCount = Math.max(1, Math.ceil(progress * 180));
+          const sampleCount = activeMode === "targets" ? 180 : Math.max(1, Math.ceil(progress * 180));
           const levels = bezierLevels(points, progress);
           for (let levelIndex = 0; levelIndex < levels.length - 1; levelIndex += 1) {
             const levelPoints = levels[levelIndex].map(canvasPoint);
@@ -647,7 +758,8 @@
           context.lineWidth = 3;
           context.lineJoin = "round";
           for (let step = 0; step <= sampleCount; step += 1) {
-            const curvePoint = canvasPoint(bezierLevels(points, progress * step / sampleCount).at(-1)[0]);
+            const curveT = activeMode === "targets" ? step / sampleCount : progress * step / sampleCount;
+            const curvePoint = canvasPoint(bezierLevels(points, curveT).at(-1)[0]);
             if (step === 0) context.moveTo(...curvePoint);
             else context.lineTo(...curvePoint);
           }
@@ -662,6 +774,8 @@
           context.lineWidth = 2;
           context.stroke();
         }
+
+        if (activeMode === "targets") drawTargets(targetHits);
 
         pixelPoints.forEach(([x, y], index) => {
           context.beginPath();
@@ -681,6 +795,7 @@
       function resetCurve() {
         points = [];
         stopAnimation();
+        if (activeMode === "targets") targets = createTargets();
         parameterInput.value = "0";
         updateParameterValue();
       }
@@ -778,9 +893,21 @@
 
       canvas.addEventListener("pointerup", () => { dragging = -1; });
       canvas.addEventListener("pointercancel", () => { dragging = -1; });
-      document.querySelector("#reset").addEventListener("click", resetCurve);
+      resetButton.addEventListener("click", resetCurve);
       parameterInput.addEventListener("input", updateParameterValue);
       playButton.addEventListener("click", toggleAnimation);
+      tabs.forEach((tab) => {
+        tab.addEventListener("click", () => setMode(tab.dataset.mode));
+        tab.addEventListener("keydown", (event) => {
+          if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+          event.preventDefault();
+          const currentIndex = tabs.indexOf(tab);
+          const direction = event.key === "ArrowRight" ? 1 : -1;
+          const nextTab = tabs[(currentIndex + direction + tabs.length) % tabs.length];
+          nextTab.focus();
+          setMode(nextTab.dataset.mode);
+        });
+      });
       paletteSelect.addEventListener("change", () => applyPalette(paletteSelect.value));
       const savedPalette = localStorage.getItem("bezier-palette");
       if (savedPalette && palettes[savedPalette]) paletteSelect.value = savedPalette;
