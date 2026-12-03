@@ -19,14 +19,15 @@
         --mint: #bd7844;
         --pink: #bb654b;
         --lavender: #95644a;
+        --level-light: #f3cb8b;
+        --level-mid: #c78863;
+        --curve-color: #8f443b;
         --topbar: #fffaf0e8;
         --transport: #fff8ed;
-        --grid: #f0e6da;
         --canvas-muted: #958274;
         --polygon: #85918c;
         --glow-one: #efd0ad70;
         --glow-two: #d9956c38;
-        --dots: #dccabb;
         --focus: #c8523866;
         font-family: "Avenir Next", Avenir, "Segoe UI", sans-serif;
         font-synthesis: none;
@@ -43,9 +44,7 @@
         background-color: var(--paper);
         background-image:
           radial-gradient(ellipse at 10% 0%, var(--glow-one), transparent 40%),
-          radial-gradient(ellipse at 95% 100%, var(--glow-two), transparent 38%),
-          radial-gradient(var(--dots) 0.65px, transparent 0.65px);
-        background-size: auto, auto, 16px 16px;
+          radial-gradient(ellipse at 95% 100%, var(--glow-two), transparent 38%);
       }
 
       button, input { font: inherit; }
@@ -214,6 +213,7 @@
 
       .play-button:disabled { opacity: 0.42; cursor: not-allowed; }
       .reset-button { border-color: var(--line); color: var(--ink); background: transparent; }
+      .reset-button[hidden] { display: none; }
       .reset-button:hover { border-color: var(--ink); background: var(--white); }
 
       .play-glyph {
@@ -249,23 +249,22 @@
       .legend-swatch { width: 9px; height: 9px; border-radius: 50%; }
       .legend-stack {
         position: relative;
-        width: 24px;
-        height: 12px;
-        flex: 0 0 24px;
+        width: 18px;
+        height: 16px;
+        flex: 0 0 18px;
       }
 
       .legend-stack span {
         position: absolute;
-        top: 1px;
-        width: 10px;
-        height: 10px;
+        width: 9px;
+        height: 9px;
         border: 1px solid var(--white);
         border-radius: 50%;
       }
 
-      .legend-stack span:nth-child(1) { left: 0; background: var(--yellow); }
-      .legend-stack span:nth-child(2) { left: 7px; background: var(--coral); }
-      .legend-stack span:nth-child(3) { left: 14px; background: var(--teal); }
+      .legend-stack span:nth-child(1) { top: 0; left: 5px; background: var(--level-light); }
+      .legend-stack span:nth-child(2) { top: 6px; left: 1px; background: var(--level-mid); }
+      .legend-stack span:nth-child(3) { top: 6px; left: 8px; background: var(--curve-color); }
       .legend-line { width: 17px; border-top: 1px dashed #778581; }
 
       .sidebar-foot {
@@ -402,6 +401,8 @@
           aria-selected="true" aria-controls="basic-curves-panel" data-mode="basic">Basic Curves</button>
         <button id="target-challenge-tab" class="studio-tab" type="button" role="tab"
           aria-selected="false" aria-controls="basic-curves-panel" data-mode="targets" tabindex="-1">Targets (Static)</button>
+        <button id="hard-mode-tab" class="studio-tab" type="button" role="tab"
+          aria-selected="false" aria-controls="basic-curves-panel" data-mode="hard" tabindex="-1">Game Mode</button>
       </nav>
     </header>
 
@@ -410,10 +411,11 @@
         <section class="actions" aria-label="Animation controls">
           <button id="play" class="play-button" type="button" disabled><span class="play-glyph" aria-hidden="true"></span><span>GO</span></button>
           <button id="reset" class="reset-button" type="button">RESET CURVE</button>
+          <button id="new-targets" class="reset-button" type="button" hidden>NEW TARGETS</button>
         </section>
 
         <section class="legend" aria-label="Diagram legend">
-          <div class="legend-row"><span class="legend-swatch" style="background:var(--coral)"></span><span>Bezier curve</span></div>
+          <div class="legend-row"><span class="legend-swatch" style="background:var(--curve-color)"></span><span>Bezier curve</span></div>
           <div class="legend-row"><span class="legend-swatch" style="background:var(--teal)"></span><span>Control points</span></div>
           <div class="legend-row"><span class="legend-stack" aria-hidden="true"><span></span><span></span><span></span></span><span>Interpolation levels</span></div>
         </section>
@@ -435,9 +437,9 @@
     <div class="palette-control">
       <label for="palette-select">PALETTE</label>
       <select id="palette-select" aria-label="Colour palette">
+        <option value="midnight">Midnight Neon</option>
         <option value="parchment">Warm Parchment</option>
         <option value="contrast">High Contrast</option>
-        <option value="midnight">Midnight Neon</option>
         <option value="ocean">Ocean</option>
         <option value="pastel">Soft Pastel</option>
       </select>
@@ -453,6 +455,7 @@
       const playGlyph = playButton.querySelector(".play-glyph");
       const playText = playButton.querySelector("span:last-child");
       const resetButton = document.querySelector("#reset");
+      const newTargetsButton = document.querySelector("#new-targets");
       const paletteSelect = document.querySelector("#palette-select");
       const tabs = [...document.querySelectorAll(".studio-tab")];
       const targetLabels = ["A", "B", "C"];
@@ -461,9 +464,9 @@
         parchment: {
           paper: "#f5e9dc", white: "#fffaf3", ink: "#342820", muted: "#827267",
           line: "#e3d2c0", coral: "#c85238", teal: "#995034", yellow: "#d99132",
-          grid: "#f0e6da", canvasMuted: "#958274", polygon: "#f3cb8b",
+          canvasMuted: "#958274", polygon: "#f3cb8b",
           topbar: "#fffaf0e8", transport: "#fff8ed", glowOne: "#efd0ad70",
-          glowTwo: "#d9956c38", dots: "#dccabb", focus: "#c8523866",
+          glowTwo: "#d9956c38", focus: "#c8523866",
           levelLight: "#f3cb8b", curveColor: "#8f443b",
           playBackground: "#342820", playForeground: "#ffffff",
           playHover: "#c85238", playHoverForeground: "#ffffff",
@@ -472,9 +475,9 @@
         contrast: {
           paper: "#f8fafc", white: "#ffffff", ink: "#0f172a", muted: "#475569",
           line: "#cbd5e1", coral: "#2563eb", teal: "#dc2626", yellow: "#f97316",
-          grid: "#e2e8f0", canvasMuted: "#64748b", polygon: "#bfdbfe",
+          canvasMuted: "#64748b", polygon: "#bfdbfe",
           topbar: "#ffffffea", transport: "#f8fafc", glowOne: "#dbeafe80",
-          glowTwo: "#fecaca38", dots: "#cbd5e1", focus: "#2563eb66",
+          glowTwo: "#fecaca38", focus: "#2563eb66",
           levelLight: "#bfdbfe", levelMid: "#f8fafc", curveColor: "#b91c1c",
           playBackground: "#0f172a", playForeground: "#ffffff",
           playHover: "#1d4ed8", playHoverForeground: "#ffffff",
@@ -483,9 +486,9 @@
         midnight: {
           paper: "#090b1a", white: "#11152b", ink: "#f8fafc", muted: "#94a3b8",
           line: "#30385a", coral: "#22d3ee", teal: "#f472b6", yellow: "#facc15",
-          grid: "#252b49", canvasMuted: "#94a3b8", polygon: "#a5f3fc",
+          canvasMuted: "#94a3b8", polygon: "#a5f3fc",
           topbar: "#11152bee", transport: "#11152b", glowOne: "#164e6380",
-          glowTwo: "#701a7538", dots: "#30385a", focus: "#22d3ee66",
+          glowTwo: "#701a7538", focus: "#22d3ee66",
           levelLight: "#a5f3fc", curveColor: "#a21caf",
           playBackground: "#22d3ee", playForeground: "#090b1a",
           playHover: "#f472b6", playHoverForeground: "#090b1a",
@@ -494,9 +497,9 @@
         ocean: {
           paper: "#e0f2fe", white: "#f8fafc", ink: "#0c4a6e", muted: "#0369a1",
           line: "#7dd3fc", coral: "#0891b2", teal: "#0f766e", yellow: "#fb7185",
-          grid: "#bae6fd", canvasMuted: "#64748b", polygon: "#a5f3fc",
+          canvasMuted: "#64748b", polygon: "#a5f3fc",
           topbar: "#f0f9ffee", transport: "#e0f2fe", glowOne: "#7dd3fc70",
-          glowTwo: "#67e8f938", dots: "#bae6fd", focus: "#0891b266",
+          glowTwo: "#67e8f938", focus: "#0891b266",
           levelLight: "#a5f3fc", curveColor: "#0369a1",
           playBackground: "#0c4a6e", playForeground: "#ffffff",
           playHover: "#0891b2", playHoverForeground: "#ffffff",
@@ -505,9 +508,9 @@
         pastel: {
           paper: "#faf5ff", white: "#fffafc", ink: "#4c1d95", muted: "#7c3aed",
           line: "#ddd6fe", coral: "#ec4899", teal: "#22c55e", yellow: "#f59e0b",
-          grid: "#ede9fe", canvasMuted: "#8b5cf6", polygon: "#fbcfe8",
+          canvasMuted: "#8b5cf6", polygon: "#fbcfe8",
           topbar: "#fff7ffee", transport: "#fdf2f8", glowOne: "#fbcfe870",
-          glowTwo: "#bbf7d038", dots: "#ddd6fe", focus: "#ec489966",
+          glowTwo: "#bbf7d038", focus: "#ec489966",
           levelLight: "#fbcfe8", curveColor: "#9d174d",
           playBackground: "#4c1d95", playForeground: "#ffffff",
           playHover: "#ec4899", playHoverForeground: "#4c1d95",
@@ -515,7 +518,7 @@
         },
       };
 
-      let palette = palettes.parchment;
+      let palette = palettes.midnight;
 
       function applyPalette(name) {
         palette = palettes[name] || palettes.parchment;
@@ -529,14 +532,18 @@
         root.style.setProperty("--coral", palette.coral);
         root.style.setProperty("--teal", palette.teal);
         root.style.setProperty("--yellow", palette.yellow);
+        root.style.setProperty("--level-light", palette.levelLight);
+        root.style.setProperty(
+          "--level-mid",
+          palette.levelMid || mixColors(palette.levelLight, palette.curveColor, 0.5),
+        );
+        root.style.setProperty("--curve-color", palette.curveColor);
         root.style.setProperty("--topbar", palette.topbar);
         root.style.setProperty("--transport", palette.transport);
-        root.style.setProperty("--grid", palette.grid);
         root.style.setProperty("--canvas-muted", palette.canvasMuted);
         root.style.setProperty("--polygon", palette.polygon);
         root.style.setProperty("--glow-one", palette.glowOne);
         root.style.setProperty("--glow-two", palette.glowTwo);
-        root.style.setProperty("--dots", palette.dots);
         root.style.setProperty("--focus", palette.focus);
         root.style.setProperty("--play-background", palette.playBackground);
         root.style.setProperty("--play-foreground", palette.playForeground);
@@ -567,8 +574,12 @@
       let isPlaying = false;
       let lastFrame = 0;
       let animationId = 0;
+      let targetPulseFrameId = 0;
       let activeMode = "basic";
       let targets = [];
+      let previousTargetHits = [false, false, false];
+      let targetPulseStartedAt = [null, null, null];
+      let hardCurveVisible = false;
 
       function createTargets() {
         const generated = [];
@@ -588,6 +599,15 @@
 
       function setMode(mode) {
         stopAnimation();
+        if (mode !== activeMode) {
+          points = [];
+          parameterInput.value = "0";
+          parameterValue.value = "0.000";
+          parameterValue.textContent = parameterValue.value;
+          hardCurveVisible = false;
+          previousTargetHits = [false, false, false];
+          targetPulseStartedAt = [null, null, null];
+        }
         activeMode = mode;
         tabs.forEach((tab) => {
           const selected = tab.dataset.mode === mode;
@@ -595,11 +615,15 @@
           tab.tabIndex = selected ? 0 : -1;
           if (selected) workspace.setAttribute("aria-labelledby", tab.id);
         });
-        if (mode === "targets" && targets.length === 0) targets = createTargets();
-        resetButton.textContent = mode === "targets" ? "NEW TARGETS" : "RESET CURVE";
+        if ((mode === "targets" || mode === "hard") && targets.length === 0) targets = createTargets();
+        newTargetsButton.hidden = mode !== "targets" && mode !== "hard";
         canvas.setAttribute(
           "aria-label",
-          mode === "targets" ? "Interactive target challenge canvas" : "Interactive curve canvas",
+          mode === "targets"
+            ? "Interactive target challenge canvas"
+            : mode === "hard"
+              ? "Interactive hard mode target challenge canvas"
+              : "Interactive curve canvas",
         );
         draw();
       }
@@ -622,8 +646,7 @@
 
       function canvasPoint(point) {
         const bounds = canvas.getBoundingClientRect();
-        const margin = Math.min(48, bounds.width * 0.08, bounds.height * 0.12);
-        return [margin + point[0] * (bounds.width - margin * 2), margin + point[1] * (bounds.height - margin * 2)];
+        return [point[0] * bounds.width, point[1] * bounds.height];
       }
 
       function resizeCanvas() {
@@ -635,30 +658,23 @@
         draw();
       }
 
-      function drawGrid(width, height) {
+      function drawCanvasBackground(width, height) {
         context.fillStyle = palette.paper;
         context.fillRect(0, 0, width, height);
-        context.strokeStyle = palette.grid;
-        context.lineWidth = 1;
-        for (let fraction = 0.2; fraction < 1; fraction += 0.2) {
-          const x = width * fraction;
-          const y = height * fraction;
-          context.beginPath();
-          context.moveTo(x, 0);
-          context.lineTo(x, height);
-          context.moveTo(0, y);
-          context.lineTo(width, y);
-          context.stroke();
-        }
       }
 
       function getTargetHits() {
-        if (points.length < 2 || targets.length === 0) return targets.map(() => false);
+        if (points.length < 2 || targets.length === 0
+          || (activeMode === "hard" && !hardCurveVisible)) {
+          return targets.map(() => false);
+        }
         const targetPixels = targets.map(canvasPoint);
         const hits = targets.map(() => false);
         const hitDistanceSquared = 14 ** 2;
-        for (let step = 0; step <= 240; step += 1) {
-          const curvePixel = canvasPoint(bezierLevels(points, step / 240).at(-1)[0]);
+        const maxT = activeMode === "hard" ? Number(parameterInput.value) : 1;
+        const sampleCount = 240;
+        for (let step = 0; step <= sampleCount * maxT; step += 1) {
+          const curvePixel = canvasPoint(bezierLevels(points, step / sampleCount).at(-1)[0]);
           targetPixels.forEach(([targetX, targetY], index) => {
             if ((curvePixel[0] - targetX) ** 2 + (curvePixel[1] - targetY) ** 2 <= hitDistanceSquared) {
               hits[index] = true;
@@ -669,8 +685,22 @@
       }
 
       function drawTargets(hits) {
+        const now = performance.now();
+        let pulseActive = false;
         targets.forEach((target, index) => {
           const [x, y] = canvasPoint(target);
+          const pulseStart = targetPulseStartedAt[index];
+          const pulseProgress = pulseStart === null ? 1 : (now - pulseStart) / 700;
+          if (hits[index] && pulseProgress < 1) {
+            pulseActive = true;
+            context.beginPath();
+            context.arc(x, y, 13 + pulseProgress * 12, 0, Math.PI * 2);
+            context.strokeStyle = palette.teal;
+            context.lineWidth = 2;
+            context.globalAlpha = 1 - pulseProgress;
+            context.stroke();
+            context.globalAlpha = 1;
+          }
           context.beginPath();
           context.arc(x, y, 13, 0, Math.PI * 2);
           context.fillStyle = hits[index] ? palette.teal : palette.white;
@@ -687,6 +717,12 @@
           context.font = '700 10px "Avenir Next", Avenir, sans-serif';
           context.fillText(targetLabels[index], x, y - 18);
         });
+        if (pulseActive && targetPulseFrameId === 0) {
+          targetPulseFrameId = requestAnimationFrame(() => {
+            targetPulseFrameId = 0;
+            draw();
+          });
+        }
       }
 
       function draw() {
@@ -694,26 +730,39 @@
         const width = bounds.width;
         const height = bounds.height;
         if (!width || !height) return;
-        drawGrid(width, height);
+        drawCanvasBackground(width, height);
 
-        const targetHits = activeMode === "targets" ? getTargetHits() : [];
+        const hasTargets = activeMode === "targets" || activeMode === "hard";
+        const targetHits = hasTargets ? getTargetHits() : [];
+        if (hasTargets) {
+          const now = performance.now();
+          targetHits.forEach((hit, index) => {
+            if (hit && !previousTargetHits[index]) targetPulseStartedAt[index] = now;
+            if (!hit) targetPulseStartedAt[index] = null;
+            previousTargetHits[index] = hit;
+          });
+        }
         const hitCount = targetHits.filter(Boolean).length;
         statusLabel.textContent = activeMode === "targets"
           ? hitCount === 3
             ? "ALL 3 TARGETS HIT!"
             : `${hitCount}/3 TARGETS HIT · ${points.length} POINT${points.length === 1 ? "" : "S"}`
+          : activeMode === "hard"
+            ? hitCount === 3
+              ? "ALL 3 TARGETS HIT!"
+              : `${hitCount}/3 TARGETS HIT · ${hardCurveVisible ? "CURVE REVEALED" : "CURVE HIDDEN"} · ${points.length} POINT${points.length === 1 ? "" : "S"}`
           : points.length < 2
             ? `${points.length} POINT${points.length === 1 ? "" : "S"} · ADD ${2 - points.length} MORE`
             : `${points.length} POINTS · READY`;
         playButton.disabled = points.length < 2;
 
         if (!points.length) {
-          if (activeMode === "targets") drawTargets(targetHits);
+          if (hasTargets) drawTargets(targetHits);
           context.fillStyle = palette.canvasMuted;
           context.textAlign = "center";
           context.font = '600 12px "Avenir Next", Avenir, sans-serif';
           context.fillText(
-            activeMode === "targets" ? "PLACE POINTS TO HIT ALL 3 TARGETS" : "CLICK TO ADD CONTROL POINTS",
+            hasTargets ? "PLACE POINTS TO HIT ALL 3 TARGETS" : "CLICK TO ADD CONTROL POINTS",
             width / 2,
             height / 2,
           );
@@ -721,7 +770,7 @@
         }
 
         const pixelPoints = points.map(canvasPoint);
-        if (pixelPoints.length > 1) {
+        if (pixelPoints.length > 1 && (activeMode !== "hard" || hardCurveVisible)) {
           context.beginPath();
           context.setLineDash([5, 6]);
           context.strokeStyle = palette.polygon;
@@ -732,7 +781,7 @@
           context.setLineDash([]);
         }
 
-        if (points.length >= 2) {
+        if (points.length >= 2 && (activeMode !== "hard" || hardCurveVisible)) {
           const progress = Number(parameterInput.value);
           const sampleCount = activeMode === "targets" ? 180 : Math.max(1, Math.ceil(progress * 180));
           const levels = bezierLevels(points, progress);
@@ -775,7 +824,7 @@
           context.stroke();
         }
 
-        if (activeMode === "targets") drawTargets(targetHits);
+        if (hasTargets) drawTargets(targetHits);
 
         pixelPoints.forEach(([x, y], index) => {
           context.beginPath();
@@ -795,9 +844,16 @@
       function resetCurve() {
         points = [];
         stopAnimation();
-        if (activeMode === "targets") targets = createTargets();
+        hardCurveVisible = false;
+        previousTargetHits = [false, false, false];
+        targetPulseStartedAt = [null, null, null];
         parameterInput.value = "0";
         updateParameterValue();
+      }
+
+      function resetTargets() {
+        targets = createTargets();
+        resetCurve();
       }
 
       function updateParameterValue() {
@@ -842,6 +898,13 @@
           return;
         }
         if (points.length < 2) return;
+        if (activeMode === "hard" && !hardCurveVisible) {
+          hardCurveVisible = true;
+          parameterInput.value = "0";
+          parameterValue.value = "0.000";
+          parameterValue.textContent = parameterValue.value;
+          draw();
+        }
         if (Number(parameterInput.value) >= 1) {
           parameterInput.value = "0";
           parameterValue.value = "0.000";
@@ -857,10 +920,9 @@
 
       function eventPoint(event) {
         const bounds = canvas.getBoundingClientRect();
-        const margin = Math.min(48, bounds.width * 0.08, bounds.height * 0.12);
         return [
-          Math.max(0, Math.min(1, (event.clientX - bounds.left - margin) / (bounds.width - 2 * margin))),
-          Math.max(0, Math.min(1, (event.clientY - bounds.top - margin) / (bounds.height - 2 * margin))),
+          Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width)),
+          Math.max(0, Math.min(1, (event.clientY - bounds.top) / bounds.height)),
         ];
       }
 
@@ -873,10 +935,19 @@
           return (px - x) ** 2 + (py - y) ** 2 < 22 ** 2;
         });
         if (targetIndex >= 0) {
+          if (activeMode === "hard") {
+            hardCurveVisible = false;
+            stopAnimation();
+            parameterInput.value = "0";
+            parameterValue.value = "0.000";
+            parameterValue.textContent = parameterValue.value;
+            draw();
+          }
           dragging = targetIndex;
           canvas.setPointerCapture(event.pointerId);
         } else if (points.length < 10) {
           stopAnimation();
+          if (activeMode === "hard") hardCurveVisible = false;
           points.push(eventPoint(event));
           parameterInput.value = "0";
           parameterValue.value = "0.000";
@@ -887,6 +958,10 @@
 
       canvas.addEventListener("pointermove", (event) => {
         if (dragging < 0) return;
+        if (activeMode === "hard" && hardCurveVisible) {
+          hardCurveVisible = false;
+          stopAnimation();
+        }
         points[dragging] = eventPoint(event);
         draw();
       });
@@ -894,6 +969,7 @@
       canvas.addEventListener("pointerup", () => { dragging = -1; });
       canvas.addEventListener("pointercancel", () => { dragging = -1; });
       resetButton.addEventListener("click", resetCurve);
+      newTargetsButton.addEventListener("click", resetTargets);
       parameterInput.addEventListener("input", updateParameterValue);
       playButton.addEventListener("click", toggleAnimation);
       tabs.forEach((tab) => {
@@ -910,7 +986,7 @@
       });
       paletteSelect.addEventListener("change", () => applyPalette(paletteSelect.value));
       const savedPalette = localStorage.getItem("bezier-palette");
-      if (savedPalette && palettes[savedPalette]) paletteSelect.value = savedPalette;
+      paletteSelect.value = savedPalette && palettes[savedPalette] ? savedPalette : "midnight";
       applyPalette(paletteSelect.value);
       new ResizeObserver(resizeCanvas).observe(canvas);
       resizeCanvas();
