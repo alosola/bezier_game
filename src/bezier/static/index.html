@@ -1,0 +1,792 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5e9dc">
+    <title>Bezier Studio</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --paper: #f5e9dc;
+        --white: #fffaf3;
+        --ink: #342820;
+        --muted: #827267;
+        --line: #e3d2c0;
+        --coral: #c85238;
+        --teal: #995034;
+        --yellow: #d99132;
+        --mint: #bd7844;
+        --pink: #bb654b;
+        --lavender: #95644a;
+        --topbar: #fffaf0e8;
+        --transport: #fff8ed;
+        --grid: #f0e6da;
+        --canvas-muted: #958274;
+        --polygon: #85918c;
+        --glow-one: #efd0ad70;
+        --glow-two: #d9956c38;
+        --dots: #dccabb;
+        --focus: #c8523866;
+        font-family: "Avenir Next", Avenir, "Segoe UI", sans-serif;
+        font-synthesis: none;
+        text-rendering: optimizeLegibility;
+      }
+
+      * { box-sizing: border-box; }
+
+      body {
+        min-width: 320px;
+        min-height: 100vh;
+        margin: 0;
+        color: var(--ink);
+        background-color: var(--paper);
+        background-image:
+          radial-gradient(ellipse at 10% 0%, var(--glow-one), transparent 40%),
+          radial-gradient(ellipse at 95% 100%, var(--glow-two), transparent 38%),
+          radial-gradient(var(--dots) 0.65px, transparent 0.65px);
+        background-size: auto, auto, 16px 16px;
+      }
+
+      button, input { font: inherit; }
+
+      button:focus-visible, input:focus-visible, select:focus-visible {
+        outline: 3px solid var(--focus);
+        outline-offset: 3px;
+      }
+
+      .topbar {
+        min-height: 88px;
+        display: flex;
+        align-items: stretch;
+        padding: 0 clamp(18px, 4vw, 56px);
+        border-bottom: 1px solid var(--line);
+        background: var(--topbar);
+      }
+
+      .studio-tabs {
+        display: flex;
+        align-items: stretch;
+        gap: 8px;
+      }
+
+      .studio-tab {
+        min-width: 132px;
+        padding: 0 18px;
+        border: 0;
+        border-bottom: 3px solid transparent;
+        color: var(--muted);
+        background: transparent;
+        font-size: 12px;
+        font-weight: 750;
+        letter-spacing: 0.4px;
+        cursor: pointer;
+      }
+
+      .studio-tab[aria-selected="true"] {
+        border-bottom-color: var(--coral);
+        color: var(--ink);
+      }
+
+      .brand-mark {
+        width: 42px;
+        height: 42px;
+        display: grid;
+        place-items: center;
+        border: 1px solid var(--ink);
+        border-radius: 50%;
+        color: var(--coral);
+        font-family: Georgia, serif;
+        font-size: 23px;
+        font-style: italic;
+      }
+
+      .brand-copy { display: grid; gap: 2px; }
+      .eyebrow, .micro-label {
+        margin: 0;
+        color: var(--muted);
+        font-size: 10px;
+        font-weight: 750;
+        letter-spacing: 1.2px;
+      }
+
+      h1 {
+        margin: 0;
+        font-family: Georgia, "Times New Roman", serif;
+        font-size: 22px;
+        font-weight: 500;
+      }
+
+      .top-meta {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        margin-left: auto;
+        color: var(--muted);
+        font-size: 12px;
+      }
+
+      .palette-control {
+        position: fixed;
+        z-index: 5;
+        bottom: 14px;
+        left: clamp(18px, 4vw, 56px);
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        padding: 6px 8px;
+        border: 1px solid var(--line);
+        background: var(--white);
+        box-shadow: 0 4px 16px #00000018;
+      }
+
+      .palette-control label {
+        color: var(--muted);
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: 1px;
+      }
+
+      .palette-control select {
+        min-height: 36px;
+        border: 1px solid var(--line);
+        border-radius: 0;
+        padding: 0 30px 0 10px;
+        color: var(--ink);
+        background: var(--white);
+        font-size: 12px;
+        cursor: pointer;
+      }
+
+      .live-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--teal);
+        box-shadow: 0 0 0 3px #d991321c;
+      }
+
+      .workspace {
+        width: min(1500px, 100%);
+        min-height: calc(100vh - 88px);
+        display: grid;
+        grid-template-columns: 248px minmax(0, 1fr);
+        gap: clamp(16px, 2.4vw, 34px);
+        margin: 0 auto;
+        padding: 24px clamp(18px, 4vw, 56px) 30px;
+      }
+
+      .sidebar {
+        display: flex;
+        flex-direction: column;
+        gap: 26px;
+        padding: 12px 4px;
+      }
+
+      .actions { display: grid; gap: 9px; }
+
+      .play-button, .reset-button {
+        min-height: 44px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        border: 1px solid transparent;
+        cursor: pointer;
+        font-size: 12px;
+        font-weight: 750;
+        letter-spacing: 0.35px;
+      }
+
+      .play-button {
+        color: var(--play-foreground);
+        background: var(--play-background);
+        transition: background 140ms ease, transform 140ms ease;
+      }
+
+      .play-button:hover:not(:disabled) {
+        color: var(--play-hover-foreground);
+        background: var(--play-hover);
+        transform: translateY(-1px);
+      }
+
+      .play-button:disabled { opacity: 0.42; cursor: not-allowed; }
+      .reset-button { border-color: var(--line); color: var(--ink); background: transparent; }
+      .reset-button:hover { border-color: var(--ink); background: var(--white); }
+
+      .play-glyph {
+        width: 0;
+        height: 0;
+        border-top: 6px solid transparent;
+        border-bottom: 6px solid transparent;
+        border-left: 9px solid currentColor;
+      }
+
+      .play-glyph.pause {
+        width: 10px;
+        height: 12px;
+        border: 0;
+        border-right: 3px solid currentColor;
+        border-left: 3px solid currentColor;
+      }
+
+      .legend {
+        display: grid;
+        gap: 12px;
+        padding-top: 2px;
+      }
+
+      .legend-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        color: #705e50;
+        font-size: 12px;
+      }
+
+      .legend-swatch { width: 9px; height: 9px; border-radius: 50%; }
+      .legend-line { width: 17px; border-top: 1px dashed #778581; }
+
+      .sidebar-foot {
+        margin-top: auto;
+        padding-top: 18px;
+        border-top: 1px solid var(--line);
+        color: var(--muted);
+        font-family: Georgia, serif;
+        font-size: 13px;
+        font-style: italic;
+      }
+
+      .stage {
+        min-width: 0;
+        display: grid;
+        grid-template-rows: auto minmax(380px, 1fr) auto;
+        align-content: stretch;
+        gap: 12px;
+      }
+
+      .stage-head {
+        min-height: 36px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .stage-title {
+        margin: 0;
+        color: var(--muted);
+        font-size: 10px;
+        font-weight: 800;
+        letter-spacing: 1.1px;
+      }
+
+      .stage-state {
+        color: var(--coral);
+        font-size: 11px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .canvas-frame {
+        position: relative;
+        min-height: 380px;
+        overflow: hidden;
+        border: 1px solid #e2d2c2;
+        background: var(--white);
+        box-shadow: 0 12px 36px #6b412115;
+      }
+
+      canvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+        cursor: crosshair;
+      }
+
+      .transport {
+        min-height: 70px;
+        display: grid;
+        grid-template-columns: 20px minmax(0, 1fr) 52px;
+        align-items: center;
+        gap: 14px;
+        padding: 0 18px;
+        border: 1px solid var(--line);
+        background: var(--transport);
+      }
+
+      .transport label {
+        color: var(--coral);
+        font-family: Georgia, serif;
+        font-size: 17px;
+        font-style: italic;
+        font-weight: 700;
+      }
+
+      input[type="range"] {
+        width: 100%;
+        height: 22px;
+        margin: 0;
+        accent-color: var(--coral);
+        cursor: pointer;
+      }
+
+      output {
+        color: var(--ink);
+        font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+        font-size: 12px;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+      }
+
+      @media (max-width: 760px) {
+        .topbar { min-height: 76px; }
+        .workspace {
+          min-height: calc(100vh - 76px);
+          grid-template-columns: minmax(0, 1fr);
+          gap: 16px;
+          padding-top: 16px;
+        }
+        .sidebar {
+          display: grid;
+          grid-template-columns: minmax(130px, 0.8fr) minmax(150px, 1fr);
+          align-items: end;
+          gap: 14px 18px;
+          padding: 0;
+        }
+        .sidebar .legend, .sidebar-foot { display: none; }
+        .stage { grid-template-rows: auto minmax(320px, 48vh) auto; }
+        .canvas-frame { min-height: 320px; }
+        .transport { min-height: 62px; }
+      }
+
+      @media (max-width: 420px) {
+        .top-meta { gap: 7px; font-size: 10px; }
+        .palette-control { bottom: 10px; left: 10px; }
+        .workspace { padding-right: 14px; padding-left: 14px; }
+        .sidebar { grid-template-columns: 1fr; }
+        .actions { grid-template-columns: 1fr 1fr; }
+        .stage { grid-template-rows: auto minmax(300px, 44vh) auto; }
+        .canvas-frame { min-height: 300px; }
+        .transport { padding: 0 12px; gap: 9px; }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <nav class="studio-tabs" role="tablist" aria-label="Bezier Studio sections">
+        <button id="basic-curves-tab" class="studio-tab" type="button" role="tab"
+          aria-selected="true" aria-controls="basic-curves-panel">Basic Curves</button>
+      </nav>
+    </header>
+
+    <main id="basic-curves-panel" class="workspace" role="tabpanel" aria-labelledby="basic-curves-tab">
+      <aside class="sidebar" aria-label="Curve controls">
+        <section class="actions" aria-label="Animation controls">
+          <button id="play" class="play-button" type="button" disabled><span class="play-glyph" aria-hidden="true"></span><span>GO</span></button>
+          <button id="reset" class="reset-button" type="button">RESET CURVE</button>
+        </section>
+
+        <section class="legend" aria-label="Diagram legend">
+          <div class="legend-row"><span class="legend-swatch" style="background:var(--coral)"></span><span>Bezier curve</span></div>
+          <div class="legend-row"><span class="legend-swatch" style="background:var(--teal)"></span><span>Control points</span></div>
+          <div class="legend-row"><span class="legend-swatch" style="background:var(--yellow)"></span><span>Interpolation levels</span></div>
+        </section>
+      </aside>
+
+      <section class="stage" aria-label="Bezier curve visualization">
+        <div class="stage-head">
+          <span class="stage-state" id="status" aria-live="polite">0 POINTS · ADD 2 MORE</span>
+        </div>
+        <div class="canvas-frame"><canvas id="plane" aria-label="Interactive curve canvas"></canvas></div>
+        <div class="transport">
+          <label for="parameter">t</label>
+          <input id="parameter" type="range" min="0" max="1" step="0.005" value="0" aria-label="Curve parameter t">
+          <output id="parameter-value" for="parameter">0.000</output>
+        </div>
+      </section>
+    </main>
+
+    <div class="palette-control">
+      <label for="palette-select">PALETTE</label>
+      <select id="palette-select" aria-label="Colour palette">
+        <option value="parchment">Warm Parchment</option>
+        <option value="contrast">High Contrast</option>
+        <option value="midnight">Midnight Neon</option>
+        <option value="ocean">Ocean</option>
+        <option value="pastel">Soft Pastel</option>
+      </select>
+    </div>
+
+    <script>
+      const canvas = document.querySelector("#plane");
+      const context = canvas.getContext("2d");
+      const statusLabel = document.querySelector("#status");
+      const parameterInput = document.querySelector("#parameter");
+      const parameterValue = document.querySelector("#parameter-value");
+      const playButton = document.querySelector("#play");
+      const playGlyph = playButton.querySelector(".play-glyph");
+      const playText = playButton.querySelector("span:last-child");
+      const paletteSelect = document.querySelector("#palette-select");
+      const palettes = {
+        parchment: {
+          paper: "#f5e9dc", white: "#fffaf3", ink: "#342820", muted: "#827267",
+          line: "#e3d2c0", coral: "#c85238", teal: "#995034", yellow: "#d99132",
+          grid: "#f0e6da", canvasMuted: "#958274", polygon: "#f3cb8b",
+          topbar: "#fffaf0e8", transport: "#fff8ed", glowOne: "#efd0ad70",
+          glowTwo: "#d9956c38", dots: "#dccabb", focus: "#c8523866",
+          levelLight: "#f3cb8b", curveColor: "#8f443b",
+          playBackground: "#342820", playForeground: "#ffffff",
+          playHover: "#c85238", playHoverForeground: "#ffffff",
+          colorScheme: "light",
+        },
+        contrast: {
+          paper: "#f8fafc", white: "#ffffff", ink: "#0f172a", muted: "#475569",
+          line: "#cbd5e1", coral: "#2563eb", teal: "#dc2626", yellow: "#f97316",
+          grid: "#e2e8f0", canvasMuted: "#64748b", polygon: "#bfdbfe",
+          topbar: "#ffffffea", transport: "#f8fafc", glowOne: "#dbeafe80",
+          glowTwo: "#fecaca38", dots: "#cbd5e1", focus: "#2563eb66",
+          levelLight: "#bfdbfe", levelMid: "#f8fafc", curveColor: "#b91c1c",
+          playBackground: "#0f172a", playForeground: "#ffffff",
+          playHover: "#1d4ed8", playHoverForeground: "#ffffff",
+          colorScheme: "light",
+        },
+        midnight: {
+          paper: "#090b1a", white: "#11152b", ink: "#f8fafc", muted: "#94a3b8",
+          line: "#30385a", coral: "#22d3ee", teal: "#f472b6", yellow: "#facc15",
+          grid: "#252b49", canvasMuted: "#94a3b8", polygon: "#a5f3fc",
+          topbar: "#11152bee", transport: "#11152b", glowOne: "#164e6380",
+          glowTwo: "#701a7538", dots: "#30385a", focus: "#22d3ee66",
+          levelLight: "#a5f3fc", curveColor: "#a21caf",
+          playBackground: "#22d3ee", playForeground: "#090b1a",
+          playHover: "#f472b6", playHoverForeground: "#090b1a",
+          colorScheme: "dark",
+        },
+        ocean: {
+          paper: "#e0f2fe", white: "#f8fafc", ink: "#0c4a6e", muted: "#0369a1",
+          line: "#7dd3fc", coral: "#0891b2", teal: "#0f766e", yellow: "#fb7185",
+          grid: "#bae6fd", canvasMuted: "#64748b", polygon: "#a5f3fc",
+          topbar: "#f0f9ffee", transport: "#e0f2fe", glowOne: "#7dd3fc70",
+          glowTwo: "#67e8f938", dots: "#bae6fd", focus: "#0891b266",
+          levelLight: "#a5f3fc", curveColor: "#0369a1",
+          playBackground: "#0c4a6e", playForeground: "#ffffff",
+          playHover: "#0891b2", playHoverForeground: "#ffffff",
+          colorScheme: "light",
+        },
+        pastel: {
+          paper: "#faf5ff", white: "#fffafc", ink: "#4c1d95", muted: "#7c3aed",
+          line: "#ddd6fe", coral: "#ec4899", teal: "#22c55e", yellow: "#f59e0b",
+          grid: "#ede9fe", canvasMuted: "#8b5cf6", polygon: "#fbcfe8",
+          topbar: "#fff7ffee", transport: "#fdf2f8", glowOne: "#fbcfe870",
+          glowTwo: "#bbf7d038", dots: "#ddd6fe", focus: "#ec489966",
+          levelLight: "#fbcfe8", curveColor: "#9d174d",
+          playBackground: "#4c1d95", playForeground: "#ffffff",
+          playHover: "#ec4899", playHoverForeground: "#4c1d95",
+          colorScheme: "light",
+        },
+      };
+
+      let palette = palettes.parchment;
+
+      function applyPalette(name) {
+        palette = palettes[name] || palettes.parchment;
+        const root = document.documentElement;
+        root.style.colorScheme = palette.colorScheme;
+        root.style.setProperty("--paper", palette.paper);
+        root.style.setProperty("--white", palette.white);
+        root.style.setProperty("--ink", palette.ink);
+        root.style.setProperty("--muted", palette.muted);
+        root.style.setProperty("--line", palette.line);
+        root.style.setProperty("--coral", palette.coral);
+        root.style.setProperty("--teal", palette.teal);
+        root.style.setProperty("--yellow", palette.yellow);
+        root.style.setProperty("--topbar", palette.topbar);
+        root.style.setProperty("--transport", palette.transport);
+        root.style.setProperty("--grid", palette.grid);
+        root.style.setProperty("--canvas-muted", palette.canvasMuted);
+        root.style.setProperty("--polygon", palette.polygon);
+        root.style.setProperty("--glow-one", palette.glowOne);
+        root.style.setProperty("--glow-two", palette.glowTwo);
+        root.style.setProperty("--dots", palette.dots);
+        root.style.setProperty("--focus", palette.focus);
+        root.style.setProperty("--play-background", palette.playBackground);
+        root.style.setProperty("--play-foreground", palette.playForeground);
+        root.style.setProperty("--play-hover", palette.playHover);
+        root.style.setProperty("--play-hover-foreground", palette.playHoverForeground);
+        document.querySelector('meta[name="theme-color"]').content = palette.paper;
+        localStorage.setItem("bezier-palette", name);
+        draw();
+      }
+
+      function mixColors(start, end, amount) {
+        const startRgb = start.match(/[0-9a-f]{2}/gi).map((channel) => Number.parseInt(channel, 16));
+        const endRgb = end.match(/[0-9a-f]{2}/gi).map((channel) => Number.parseInt(channel, 16));
+        const channels = startRgb.map((channel, index) =>
+          Math.round(channel + (endRgb[index] - channel) * amount)
+        );
+        return `rgb(${channels.join(", ")})`;
+      }
+
+      function constructionColor(amount) {
+        if (!palette.levelMid) return mixColors(palette.levelLight, palette.curveColor, amount);
+        if (amount <= 0.5) return mixColors(palette.levelLight, palette.levelMid, amount * 2);
+        return mixColors(palette.levelMid, palette.curveColor, (amount - 0.5) * 2);
+      }
+
+      let points = [];
+      let dragging = -1;
+      let isPlaying = false;
+      let lastFrame = 0;
+      let animationId = 0;
+
+      function bezierLevels(controlPoints, t) {
+        const levels = [controlPoints.map((point) => [...point])];
+        while (levels.at(-1).length > 1) {
+          const previous = levels.at(-1);
+          const next = [];
+          for (let index = 0; index < previous.length - 1; index += 1) {
+            next.push([
+              (1 - t) * previous[index][0] + t * previous[index + 1][0],
+              (1 - t) * previous[index][1] + t * previous[index + 1][1],
+            ]);
+          }
+          levels.push(next);
+        }
+        return levels;
+      }
+
+      function canvasPoint(point) {
+        const bounds = canvas.getBoundingClientRect();
+        const margin = Math.min(48, bounds.width * 0.08, bounds.height * 0.12);
+        return [margin + point[0] * (bounds.width - margin * 2), margin + point[1] * (bounds.height - margin * 2)];
+      }
+
+      function resizeCanvas() {
+        const bounds = canvas.getBoundingClientRect();
+        const ratio = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.round(bounds.width * ratio);
+        canvas.height = Math.round(bounds.height * ratio);
+        context.setTransform(ratio, 0, 0, ratio, 0, 0);
+        draw();
+      }
+
+      function drawGrid(width, height) {
+        context.fillStyle = palette.paper;
+        context.fillRect(0, 0, width, height);
+        context.strokeStyle = palette.grid;
+        context.lineWidth = 1;
+        for (let fraction = 0.2; fraction < 1; fraction += 0.2) {
+          const x = width * fraction;
+          const y = height * fraction;
+          context.beginPath();
+          context.moveTo(x, 0);
+          context.lineTo(x, height);
+          context.moveTo(0, y);
+          context.lineTo(width, y);
+          context.stroke();
+        }
+      }
+
+      function draw() {
+        const bounds = canvas.getBoundingClientRect();
+        const width = bounds.width;
+        const height = bounds.height;
+        if (!width || !height) return;
+        drawGrid(width, height);
+
+        statusLabel.textContent = points.length < 2
+          ? `${points.length} POINT${points.length === 1 ? "" : "S"} · ADD ${2 - points.length} MORE`
+          : `${points.length} POINTS · READY`;
+        playButton.disabled = points.length < 2;
+
+        if (!points.length) {
+          context.fillStyle = palette.canvasMuted;
+          context.textAlign = "center";
+          context.font = '600 12px "Avenir Next", Avenir, sans-serif';
+          context.fillText("CLICK TO ADD CONTROL POINTS", width / 2, height / 2);
+          return;
+        }
+
+        const pixelPoints = points.map(canvasPoint);
+        if (pixelPoints.length > 1) {
+          context.beginPath();
+          context.setLineDash([5, 6]);
+          context.strokeStyle = palette.polygon;
+          context.lineWidth = 1.25;
+          context.moveTo(...pixelPoints[0]);
+          for (const point of pixelPoints.slice(1)) context.lineTo(...point);
+          context.stroke();
+          context.setLineDash([]);
+        }
+
+        if (points.length >= 2) {
+          const progress = Number(parameterInput.value);
+          const sampleCount = Math.max(1, Math.ceil(progress * 180));
+          const levels = bezierLevels(points, progress);
+          for (let levelIndex = 0; levelIndex < levels.length - 1; levelIndex += 1) {
+            const levelPoints = levels[levelIndex].map(canvasPoint);
+            const levelColor = constructionColor(levelIndex / (levels.length - 1));
+            context.beginPath();
+            context.strokeStyle = levelColor;
+            context.lineWidth = 2;
+            context.moveTo(...levelPoints[0]);
+            for (const point of levelPoints.slice(1)) context.lineTo(...point);
+            context.stroke();
+            for (const [x, y] of levelPoints) {
+              context.beginPath();
+              context.arc(x, y, 4, 0, Math.PI * 2);
+              context.fillStyle = levelColor;
+              context.fill();
+            }
+          }
+
+          context.beginPath();
+          context.strokeStyle = palette.curveColor;
+          context.lineWidth = 3;
+          context.lineJoin = "round";
+          for (let step = 0; step <= sampleCount; step += 1) {
+            const curvePoint = canvasPoint(bezierLevels(points, progress * step / sampleCount).at(-1)[0]);
+            if (step === 0) context.moveTo(...curvePoint);
+            else context.lineTo(...curvePoint);
+          }
+          context.stroke();
+
+          const [curveX, curveY] = canvasPoint(levels.at(-1)[0]);
+          context.beginPath();
+          context.arc(curveX, curveY, 7, 0, Math.PI * 2);
+          context.fillStyle = palette.curveColor;
+          context.fill();
+          context.strokeStyle = palette.paper;
+          context.lineWidth = 2;
+          context.stroke();
+        }
+
+        pixelPoints.forEach(([x, y], index) => {
+          context.beginPath();
+          context.arc(x, y, 6, 0, Math.PI * 2);
+          context.fillStyle = palette.teal;
+          context.fill();
+          context.lineWidth = 2;
+          context.strokeStyle = palette.paper;
+          context.stroke();
+          context.fillStyle = palette.ink;
+          context.textAlign = "left";
+          context.font = '700 11px "Avenir Next", Avenir, sans-serif';
+          context.fillText(`P${index + 1}`, x + 11, y - 10);
+        });
+      }
+
+      function resetCurve() {
+        points = [];
+        stopAnimation();
+        parameterInput.value = "0";
+        updateParameterValue();
+      }
+
+      function updateParameterValue() {
+        if (isPlaying) stopAnimation();
+        parameterValue.value = Number(parameterInput.value).toFixed(3);
+        parameterValue.textContent = parameterValue.value;
+        draw();
+      }
+
+      function stopAnimation() {
+        isPlaying = false;
+        cancelAnimationFrame(animationId);
+        playGlyph.classList.remove("pause");
+        playText.textContent = "GO";
+      }
+
+      function animate(time) {
+        if (!isPlaying) return;
+        if (!lastFrame) lastFrame = time;
+        const elapsed = Math.min(time - lastFrame, 40);
+        lastFrame = time;
+        let value = Number(parameterInput.value) + elapsed / 2600;
+        if (value >= 1) {
+          parameterInput.value = "1";
+          parameterValue.value = "1.000";
+          parameterValue.textContent = parameterValue.value;
+          draw();
+          stopAnimation();
+          playText.textContent = "REPLAY";
+          return;
+        }
+        parameterInput.value = String(value);
+        parameterValue.value = value.toFixed(3);
+        parameterValue.textContent = parameterValue.value;
+        draw();
+        animationId = requestAnimationFrame(animate);
+      }
+
+      function toggleAnimation() {
+        if (isPlaying) {
+          stopAnimation();
+          return;
+        }
+        if (points.length < 2) return;
+        if (Number(parameterInput.value) >= 1) {
+          parameterInput.value = "0";
+          parameterValue.value = "0.000";
+          parameterValue.textContent = parameterValue.value;
+          draw();
+        }
+        isPlaying = true;
+        lastFrame = 0;
+        playGlyph.classList.add("pause");
+        playText.textContent = "PAUSE";
+        animationId = requestAnimationFrame(animate);
+      }
+
+      function eventPoint(event) {
+        const bounds = canvas.getBoundingClientRect();
+        const margin = Math.min(48, bounds.width * 0.08, bounds.height * 0.12);
+        return [
+          Math.max(0, Math.min(1, (event.clientX - bounds.left - margin) / (bounds.width - 2 * margin))),
+          Math.max(0, Math.min(1, (event.clientY - bounds.top - margin) / (bounds.height - 2 * margin))),
+        ];
+      }
+
+      canvas.addEventListener("pointerdown", (event) => {
+        const bounds = canvas.getBoundingClientRect();
+        const x = event.clientX - bounds.left;
+        const y = event.clientY - bounds.top;
+        const targetIndex = points.findIndex((point) => {
+          const [px, py] = canvasPoint(point);
+          return (px - x) ** 2 + (py - y) ** 2 < 22 ** 2;
+        });
+        if (targetIndex >= 0) {
+          dragging = targetIndex;
+          canvas.setPointerCapture(event.pointerId);
+        } else if (points.length < 10) {
+          stopAnimation();
+          points.push(eventPoint(event));
+          parameterInput.value = "0";
+          parameterValue.value = "0.000";
+          parameterValue.textContent = parameterValue.value;
+          draw();
+        }
+      });
+
+      canvas.addEventListener("pointermove", (event) => {
+        if (dragging < 0) return;
+        points[dragging] = eventPoint(event);
+        draw();
+      });
+
+      canvas.addEventListener("pointerup", () => { dragging = -1; });
+      canvas.addEventListener("pointercancel", () => { dragging = -1; });
+      document.querySelector("#reset").addEventListener("click", resetCurve);
+      parameterInput.addEventListener("input", updateParameterValue);
+      playButton.addEventListener("click", toggleAnimation);
+      paletteSelect.addEventListener("change", () => applyPalette(paletteSelect.value));
+      const savedPalette = localStorage.getItem("bezier-palette");
+      if (savedPalette && palettes[savedPalette]) paletteSelect.value = savedPalette;
+      applyPalette(paletteSelect.value);
+      new ResizeObserver(resizeCanvas).observe(canvas);
+      resizeCanvas();
+    </script>
+  </body>
+</html>
