@@ -15,3 +15,9 @@ If port 8000 is already in use, choose another one:
 ```bash
 PORT=8001 uv run bezier
 ```
+
+## Share online
+
+The static app is configured to deploy to GitHub Pages whenever changes are pushed to `main`. In the repository settings, set **Pages → Build and deployment → Source** to **GitHub Actions**. After the first successful deployment, share:
+
+<https://alosola.github.io/bezier_game/>
